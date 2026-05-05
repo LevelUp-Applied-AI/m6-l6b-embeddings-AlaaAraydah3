@@ -4,7 +4,6 @@ Module 6 Week B — Lab: Embeddings Comparison
 Compare three text representation methods — TF-IDF, GloVe, and
 DistilBERT — on the BBC News corpus (5 categories).
 """
-
 import numpy as np
 import pandas as pd
 from sklearn.feature_extraction.text import TfidfVectorizer
@@ -16,6 +15,9 @@ def build_tfidf(texts):
 
     Returns (tfidf_matrix, vectorizer).
     """
+    vectorizer = TfidfVectorizer()
+    tfidf_matrix = vectorizer.fit_transform(texts)
+    return tfidf_matrix, vectorizer
     pass
 
 
@@ -24,6 +26,7 @@ def compute_tfidf_similarity(tfidf_matrix):
 
     Returns a numpy array of shape (n, n).
     """
+    return sklearn_cosine(tfidf_matrix)
     pass
 
 
@@ -32,6 +35,14 @@ def load_glove(filepath):
 
     Returns a dict mapping each word to a numpy array.
     """
+    embeddings = {}
+
+    with open(filepath, encoding="utf-8") as f:
+        for line in f:
+            word, *values = line.split()
+            embeddings[word] = np.array(values, dtype=np.float32)
+
+    return embeddings
     pass
 
 
@@ -41,6 +52,14 @@ def text_to_glove(text, embeddings):
     Skip out-of-vocabulary words. If every word is OOV, return a zero
     vector of shape (50,).
     """
+    words = text.lower().split()
+    
+    vectors = [embeddings[w] for w in words if w in embeddings]
+
+    if not vectors:
+        return np.zeros(50)
+
+    return np.mean(vectors, axis=0)
     pass
 
 
@@ -49,6 +68,30 @@ def extract_bert_embedding(text, tokenizer, model):
 
     Returns a numpy array of shape (768,).
     """
+    import torch 
+    inputs = tokenizer(
+        text,
+        return_tensors="pt",
+        truncation=True,
+        max_length=512
+    )
+
+    with torch.no_grad():
+        outputs = model(**inputs)
+
+    hidden_states = outputs.last_hidden_state  # (1, tokens, 768)
+
+    attention_mask = inputs["attention_mask"]
+
+    # Mean pooling
+    mask = attention_mask.unsqueeze(-1).expand(hidden_states.size()).float()
+    masked = hidden_states * mask
+    summed = masked.sum(dim=1)
+    counts = mask.sum(dim=1)
+
+    embedding = summed / counts
+
+    return embedding.squeeze().numpy()
     pass
 
 
@@ -63,6 +106,54 @@ def compare_similarities(texts, queries, tfidf_sim, glove_embeddings,
                       "glove": [(text, score), ...],
                       "bert":  [(text, score), ...]}}
     """
+    results = {}
+
+   
+    bert_text_embs = np.array([
+        extract_bert_embedding(t, bert_tokenizer, bert_model)
+        for t in texts
+    ])
+    glove_text_embs = np.array([
+        text_to_glove(t, glove_embeddings) for t in texts
+    ])
+
+    for query in queries:
+        results[query] = {}
+
+        # TF-IDF
+        q_idx = texts.index(query)
+        sims = tfidf_sim[q_idx]
+
+        tfidf_pairs = [
+            (texts[i], sims[i])
+            for i in range(len(texts)) if i != q_idx
+        ]
+        tfidf_pairs.sort(key=lambda x: x[1], reverse=True)
+        results[query]["tfidf"] = tfidf_pairs[:3]
+
+        # GloVe
+        q_vec = text_to_glove(query, glove_embeddings)
+        glove_sims = sklearn_cosine([q_vec], glove_text_embs)[0]
+
+        glove_pairs = [
+            (texts[i], glove_sims[i])
+            for i in range(len(texts)) if texts[i] != query
+        ]
+        glove_pairs.sort(key=lambda x: x[1], reverse=True)
+        results[query]["glove"] = glove_pairs[:3]
+
+        # BERT
+        q_vec = extract_bert_embedding(query, bert_tokenizer, bert_model)
+        bert_sims = sklearn_cosine([q_vec], bert_text_embs)[0]
+
+        bert_pairs = [
+            (texts[i], bert_sims[i])
+            for i in range(len(texts)) if texts[i] != query
+        ]
+        bert_pairs.sort(key=lambda x: x[1], reverse=True)
+        results[query]["bert"] = bert_pairs[:3]
+
+    return results
     pass
 
 
