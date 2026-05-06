@@ -156,6 +156,105 @@ def compare_similarities(texts, queries, tfidf_sim, glove_embeddings,
     return results
     pass
 
+# ================================
+# STRETCH
+# ================================
+
+from sklearn.manifold import TSNE
+from sklearn.decomposition import PCA
+import matplotlib.pyplot as plt
+
+
+# ---------- WORD EMBEDDING VISUALIZATION (GloVe) ----------
+def visualize_glove_space(glove):
+    """
+    Reduce GloVe word vectors to 2D and visualize semantic clusters.
+    """
+
+    # Step 1: 
+    categories = {
+        "sports": ["game", "team", "score", "player", "coach"],
+        "business": ["market", "stock", "company", "profit", "economy"],
+        "technology": ["computer", "internet", "software", "hardware", "ai"],
+        "politics": ["government", "election", "policy", "president", "vote"],
+        "entertainment": ["movie", "music", "actor", "director", "show"]
+
+    }
+    
+
+    words = []
+    vectors = []
+    labels = []
+
+    for cat, word_list in categories.items():
+        for w in word_list:
+            if w in glove:
+                words.append(w)
+                vectors.append(glove[w])
+                labels.append(cat)
+
+    vectors = np.array(vectors)
+
+    reduced = TSNE(n_components=2, perplexity=10, random_state=42).fit_transform(vectors)
+
+    # Step 4: plotting
+    plt.figure(figsize=(10, 7))
+
+    for cat in categories:
+        idx = [i for i, l in enumerate(labels) if l == cat]
+        plt.scatter(reduced[idx, 0], reduced[idx, 1], label=cat)
+
+    for i, w in enumerate(words[:10]):
+        plt.annotate(w, (reduced[i, 0], reduced[i, 1]))
+
+    plt.title("GloVe Word Embedding Space (t-SNE)")
+    plt.legend()
+
+    # Save plot
+    plt.savefig("glove_space.png")
+    plt.show()
+
+
+# ---------- DOCUMENT EMBEDDING VISUALIZATION (BERT) ----------
+def visualize_bert_space(texts, categories, tokenizer, model):
+    """
+    Extract DistilBERT embeddings for documents and visualize in 2D.
+    """
+
+    embeddings = []
+
+    for t in texts:
+        emb = extract_bert_embedding(t, tokenizer, model)
+        embeddings.append(emb)
+
+    embeddings = np.array(embeddings)
+
+    reduced = PCA(n_components=2).fit_transform(embeddings)
+
+    plt.figure(figsize=(10, 7))
+
+  
+    unique_cats = set(categories)
+
+    for cat in unique_cats:
+        idx = [i for i, c in enumerate(categories) if c == cat]
+        plt.scatter(reduced[idx, 0], reduced[idx, 1], label=cat)
+
+   
+    for i, t in enumerate(texts):
+        plt.annotate(t[:25], (reduced[i, 0], reduced[i, 1]))
+
+    plt.title("DistilBERT Document Embedding Space (PCA)")
+    plt.legend()
+
+    
+    plt.savefig("bert_space.png")
+    plt.show()
+
+
+
+   
+
 
 if __name__ == "__main__":
     import torch
@@ -206,3 +305,22 @@ if __name__ == "__main__":
                 for method in ["tfidf", "glove", "bert"]:
                     top = comparison[q].get(method, [])
                     print(f"  {method}: {[t[:40] for t, _ in top[:3]]}")
+
+####### STRETCH: EMBEDDING SPACE EXPLORER #######
+    # Load data again for stretch
+    df = pd.read_csv("data/bbc_news.csv")
+
+    texts = df["text"].tolist()
+    categories = df["category"].tolist()
+
+    # Load GloVe again (reuse your function)
+    glove = load_glove("data/glove_50k_50d.txt")
+
+    # Load BERT model
+    tokenizer = AutoTokenizer.from_pretrained("distilbert-base-uncased")
+    model = AutoModel.from_pretrained("distilbert-base-uncased")
+    model.eval()
+
+    # Run visualizations
+    visualize_glove_space(glove)
+    visualize_bert_space(texts[:20], categories[:20], tokenizer, model)
