@@ -6,6 +6,7 @@ DistilBERT — on the BBC News corpus (5 categories).
 """
 import numpy as np
 import pandas as pd
+from sklearn.decomposition import PCA
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity as sklearn_cosine
 
@@ -160,9 +161,7 @@ def compare_similarities(texts, queries, tfidf_sim, glove_embeddings,
 # STRETCH
 # ================================
 
-from sklearn.manifold import TSNE
-from sklearn.decomposition import PCA
-import matplotlib.pyplot as plt
+
 
 
 # ---------- WORD EMBEDDING VISUALIZATION (GloVe) ----------
@@ -170,6 +169,8 @@ def visualize_glove_space(glove):
     """
     Reduce GloVe word vectors to 2D and visualize semantic clusters.
     """
+    from sklearn.manifold import TSNE
+    import matplotlib.pyplot as plt
 
     # Step 1: 
     categories = {
@@ -220,6 +221,8 @@ def visualize_bert_space(texts, categories, tokenizer, model):
     """
     Extract DistilBERT embeddings for documents and visualize in 2D.
     """
+    from sklearn.decomposition import PCA
+    import matplotlib.pyplot as plt
 
     embeddings = []
 
